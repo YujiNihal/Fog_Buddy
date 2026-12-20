@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fog Buddy</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 480px; margin: 30px auto; padding: 0 16px; }
+  input, select, button { font-size: 16px; padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+  button { background: #232f3e; color: white; border: 0; cursor: pointer; }
+  #badge { margin-top: 20px; padding: 24px; text-align: center; font-size: 28px; font-weight: bold; color: white; border-radius: 10px; display: none; }
+  .GREEN { background: #2e9e4f; } .AMBER { background: #e69500; } .RED { background: #d13212; }
+  #details { margin-top: 12px; line-height: 1.6; }
+  #note { font-size: 13px; color: #555; margin-top: 12px; }
+</style>
+</head>
+<body>
+<h2>Fog Buddy</h2>
+<p>Fog risk for your winter trip (next 3 days).</p>
+<input id="city" placeholder="City, e.g. Lucknow" value="Lucknow">
+<select id="day"></select>
+<select id="hour"></select>
+<button onclick="check()">Check fog risk</button>
+<div id="badge"></div>
+<div id="details"></div>
+<div id="note">Risk estimate from forecast data, not an official forecast. Check IMD or NTES for live updates.</div>
+<script>
+const API = "https://pjs5qmjrgjkc7hm74tvlbhadxq0irtvm.lambda-url.ap-south-1.on.aws/";
+const day = document.getElementById("day");
+for (let i = 0; i < 3; i++) {
+  const d = new Date(Date.now() + i * 86400000);
+  const s = d.toLocaleDateString("en-CA", {timeZone: "Asia/Kolkata"});
+  day.add(new Option(s, s));
+}
+const hour = document.getElementById("hour");
+for (let h = 0; h < 24; h++) hour.add(new Option(String(h).padStart(2, "0") + ":00", h));
+hour.value = 6;
+
+async function check() {
+  const b = document.getElementById("badge"), det = document.getElementById("details");
+  b.style.display = "block"; b.className = ""; b.style.background = "#666"; b.textContent = "Checking...";
+  det.textContent = "";
+  const url = API + "?city=" + encodeURIComponent(document.getElementById("city").value)
+            + "&date=" + day.value + "&hour=" + hour.value;
+  try {
+    const r = await fetch(url); const d = await r.json();
+    if (d.error) { b.textContent = "Error"; det.textContent = d.error; return; }
+    b.style.background = ""; b.className = d.badge; b.textContent = d.badge;
+    det.innerHTML = "<b>" + d.city + "</b> at " + d.time.replace("T", " ") +
+      "<br>Visibility: " + d.visibility_m + " m (" + d.visibility_level + ")" +
+      "<br>Fog likelihood score: " + d.fog_score + "/100" +
+      "<br>Temp " + d.temp_c + "°C, humidity " + d.humidity + "%, wind " + d.wind_kmh + " km/h";
+  } catch (e) { b.textContent = "Error"; det.textContent = "Could not reach the service."; }
+}
+</script>
+</body>
+</html>
